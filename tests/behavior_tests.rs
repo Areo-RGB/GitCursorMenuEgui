@@ -42,8 +42,7 @@ fn default_repository_name_matches_file_and_folder_behavior() {
 #[test]
 fn archive_candidate_adds_numbered_suffixes() {
     let candidate = archive_candidate(Path::new(r"C:\src\project"), |path| {
-        path == Path::new(r"C:\src\project.zip")
-            || path == Path::new(r"C:\src\project (1).zip")
+        path == Path::new(r"C:\src\project.zip") || path == Path::new(r"C:\src\project (1).zip")
     });
     assert_eq!(candidate, PathBuf::from(r"C:\src\project (2).zip"));
 }

@@ -1,15 +1,15 @@
 use crate::model::PlatformEvent;
 #[cfg(windows)]
 use crate::model::{ScreenPoint, SelectionContext, WorkArea};
-use std::sync::{
-    atomic::{AtomicBool, Ordering},
-    mpsc::{self, Receiver},
-    Arc, Mutex,
-};
 #[cfg(windows)]
 use std::sync::{
     atomic::AtomicU32,
     mpsc::{Sender, SyncSender},
+};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    mpsc::{self, Receiver},
+    Arc, Mutex,
 };
 use std::thread::{self, JoinHandle};
 
@@ -32,11 +32,7 @@ impl RepaintHandle {
     }
 
     pub fn request(&self) {
-        let context = self
-            .context
-            .lock()
-            .ok()
-            .and_then(|current| current.clone());
+        let context = self.context.lock().ok().and_then(|current| current.clone());
         if let Some(context) = context {
             context.request_repaint();
         }
@@ -177,7 +173,7 @@ impl Drop for InstanceGuard {
 
 #[cfg(windows)]
 pub fn start() -> Result<StartOutcome, String> {
-    use windows::Win32::Foundation::{GetLastError, LPARAM, WPARAM, ERROR_ALREADY_EXISTS};
+    use windows::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, LPARAM, WPARAM};
     use windows::Win32::System::Threading::CreateMutexW;
     use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, PostMessageW};
 
@@ -217,14 +213,15 @@ pub fn start() -> Result<StartOutcome, String> {
             if let Err(error) = result {
                 let _ = ready_tx.send(Err(error));
             }
-        })
-    {
+        }) {
         Ok(join) => join,
         Err(error) => {
             unsafe {
                 let _ = windows::Win32::Foundation::CloseHandle(mutex);
             }
-            return Err(format!("Could not start the Windows helper thread: {error}"));
+            return Err(format!(
+                "Could not start the Windows helper thread: {error}"
+            ));
         }
     };
 
@@ -299,10 +296,9 @@ fn helper_main(
     use windows::Win32::Graphics::Gdi::HBRUSH;
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DestroyWindow, DispatchMessageW, GetMessageW,
-        LoadCursorW, LoadIconW, RegisterClassExW, RegisterWindowMessageW, ShowWindow,
-        TranslateMessage, UnregisterClassW, WNDCLASSEXW, IDC_ARROW, IDI_APPLICATION, SW_HIDE,
-        WINDOW_EX_STYLE, WINDOW_STYLE,
+        CreateWindowExW, DestroyWindow, DispatchMessageW, GetMessageW, LoadCursorW, LoadIconW,
+        RegisterClassExW, RegisterWindowMessageW, ShowWindow, TranslateMessage, UnregisterClassW,
+        IDC_ARROW, IDI_APPLICATION, SW_HIDE, WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW,
     };
 
     let hmodule = unsafe { GetModuleHandleW(None) }
@@ -317,8 +313,7 @@ fn helper_main(
         LoadCursorW(None, IDC_ARROW)
             .map_err(|error| format!("Could not load the arrow cursor: {error}"))?
     };
-    let taskbar_message =
-        unsafe { RegisterWindowMessageW(windows::core::w!("TaskbarCreated")) };
+    let taskbar_message = unsafe { RegisterWindowMessageW(windows::core::w!("TaskbarCreated")) };
     let class = WNDCLASSEXW {
         cbSize: size_of::<WNDCLASSEXW>() as u32,
         lpfnWndProc: Some(window_proc),
@@ -380,13 +375,7 @@ fn helper_main(
         RegisterHotKey, MOD_ALT, MOD_NOREPEAT, VK_9,
     };
     state.hotkey_registered = unsafe {
-        RegisterHotKey(
-            Some(hwnd),
-            HOTKEY_ID,
-            MOD_ALT | MOD_NOREPEAT,
-            VK_9.0 as u32,
-        )
-        .is_ok()
+        RegisterHotKey(Some(hwnd), HOTKEY_ID, MOD_ALT | MOD_NOREPEAT, VK_9.0 as u32).is_ok()
     };
     if !state.hotkey_registered {
         send_event(
@@ -546,8 +535,8 @@ fn handle_tray_message(state: &HelperState, event: u32) {
 fn show_tray_menu(state: &HelperState) {
     use windows::Win32::Foundation::{LPARAM, POINT, WPARAM};
     use windows::Win32::UI::WindowsAndMessaging::{
-        AppendMenuW, CreatePopupMenu, DestroyMenu, GetCursorPos, PostMessageW,
-        SetForegroundWindow, TrackPopupMenuEx, MF_STRING, TPM_RETURNCMD, TPM_RIGHTBUTTON,
+        AppendMenuW, CreatePopupMenu, DestroyMenu, GetCursorPos, PostMessageW, SetForegroundWindow,
+        TrackPopupMenuEx, MF_STRING, TPM_RETURNCMD, TPM_RIGHTBUTTON,
     };
 
     let Ok(menu) = (unsafe { CreatePopupMenu() }) else {
@@ -590,11 +579,8 @@ fn add_tray_icon(
 ) -> bool {
     unsafe {
         let mut data = tray_data(hwnd, icon);
-        if !windows::Win32::UI::Shell::Shell_NotifyIconW(
-            windows::Win32::UI::Shell::NIM_ADD,
-            &data,
-        )
-        .as_bool()
+        if !windows::Win32::UI::Shell::Shell_NotifyIconW(windows::Win32::UI::Shell::NIM_ADD, &data)
+            .as_bool()
         {
             return false;
         }
@@ -610,7 +596,10 @@ fn add_tray_icon(
 #[cfg(windows)]
 fn delete_tray_icon(hwnd: windows::Win32::Foundation::HWND) {
     unsafe {
-        let data = tray_data(hwnd, windows::Win32::UI::WindowsAndMessaging::HICON::default());
+        let data = tray_data(
+            hwnd,
+            windows::Win32::UI::WindowsAndMessaging::HICON::default(),
+        );
         let _ = windows::Win32::UI::Shell::Shell_NotifyIconW(
             windows::Win32::UI::Shell::NIM_DELETE,
             &data,
@@ -693,17 +682,10 @@ fn selection_for_foreground() -> Option<SelectionContext> {
     use windows::Win32::UI::Shell::{
         IShellFolderViewDual, IShellWindows, IWebBrowserApp, ShellWindows,
     };
-    use windows::Win32::UI::WindowsAndMessaging::{
-        GetAncestor, GetForegroundWindow, GA_ROOT,
-    };
+    use windows::Win32::UI::WindowsAndMessaging::{GetAncestor, GetForegroundWindow, GA_ROOT};
 
     unsafe {
-        if CoInitializeEx(
-            None,
-            COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE,
-        )
-        .is_err()
-        {
+        if CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_err() {
             return None;
         }
         let result = (|| {

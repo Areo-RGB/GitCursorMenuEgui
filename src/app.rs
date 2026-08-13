@@ -406,10 +406,8 @@ impl AppState {
                 ui.label(egui::RichText::new(current_group).small().weak());
             }
             let selected = index == self.selected_action;
-            let response = ui.selectable_label(
-                selected,
-                egui::RichText::new(action.label()).size(16.0),
-            );
+            let response =
+                ui.selectable_label(selected, egui::RichText::new(action.label()).size(16.0));
             ui.label(egui::RichText::new(action.description()).small().weak());
             if response.clicked() {
                 self.selected_action = index;

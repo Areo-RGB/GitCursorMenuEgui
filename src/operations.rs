@@ -23,22 +23,29 @@ pub fn spawn_worker(
             while let Ok(request) = requests.recv() {
                 match request {
                     OperationRequest::ZipFolder { selection } => {
-                        send_event(&events, &repaint, OperationEvent::Started(format!(
-                            "Creating a ZIP for {}…",
-                            selection.display_name
-                        )));
-                        let result = zip_folder(&selection).map(|path| {
-                            format!("Created archive:\n{}", path.to_string_lossy())
-                        });
+                        send_event(
+                            &events,
+                            &repaint,
+                            OperationEvent::Started(format!(
+                                "Creating a ZIP for {}…",
+                                selection.display_name
+                            )),
+                        );
+                        let result = zip_folder(&selection)
+                            .map(|path| format!("Created archive:\n{}", path.to_string_lossy()));
                         finish_operation(result, &events, &repaint);
                     }
                     OperationRequest::CreateRemote {
                         selection,
                         repository_name,
                     } => {
-                        send_event(&events, &repaint, OperationEvent::Started(format!(
-                            "Creating GitHub repository {repository_name}…"
-                        )));
+                        send_event(
+                            &events,
+                            &repaint,
+                            OperationEvent::Started(format!(
+                                "Creating GitHub repository {repository_name}…"
+                            )),
+                        );
                         let events_for_confirmation = events.clone();
                         let repaint_for_confirmation = repaint.clone();
                         let result = create_remote(&selection, &repository_name, move |origin| {
@@ -51,9 +58,7 @@ pub fn spawn_worker(
                                     reply: reply_tx,
                                 },
                             );
-                            reply_rx
-                                .recv_timeout(COMMAND_TIMEOUT)
-                                .unwrap_or(false)
+                            reply_rx.recv_timeout(COMMAND_TIMEOUT).unwrap_or(false)
                         });
                         finish_operation(result, &events, &repaint);
                     }
@@ -103,7 +108,9 @@ pub fn validate_repository_name(name: &str) -> Result<String, OperationError> {
     let trimmed = name.trim();
     if trimmed.is_empty()
         || trimmed.starts_with('-')
-        || trimmed.chars().any(|character| character == '\r' || character == '\n')
+        || trimmed
+            .chars()
+            .any(|character| character == '\r' || character == '\n')
     {
         return Err(OperationError::InvalidRepositoryName);
     }
@@ -220,13 +227,21 @@ pub fn zip_folder(selection: &SelectionContext) -> Result<PathBuf, OperationErro
         &repository_root,
         &temporary_environment,
     )?;
-    ensure_success("Git could not create the temporary archive tree.", tree_output.clone())?;
+    ensure_success(
+        "Git could not create the temporary archive tree.",
+        tree_output.clone(),
+    )?;
     let tree_id = first_line(&tree_output.stdout).ok_or_else(|| {
         OperationError::Process("Git did not return a temporary archive tree.".into())
     })?;
 
-    let archive_args =
-        archive_command(&repository_root, &output_path, tree_id, &pathspec, relative_path);
+    let archive_args = archive_command(
+        &repository_root,
+        &output_path,
+        tree_id,
+        &pathspec,
+        relative_path,
+    );
     let archive_output = run_command(
         "git",
         &archive_args,
@@ -314,7 +329,11 @@ where
         temporary_remote
             .as_deref()
             .or(Some("origin"))
-            .and_then(|remote| remote_url(&repository_root, remote, &environment).ok().flatten())
+            .and_then(|remote| {
+                remote_url(&repository_root, remote, &environment)
+                    .ok()
+                    .flatten()
+            })
     });
     let new_remote_url = new_remote_url.ok_or_else(|| {
         OperationError::Process("GitHub CLI did not return the new repository URL.".into())
@@ -387,7 +406,9 @@ fn git_root(
         environment,
     )?;
     if !output.status.success() {
-        return Err(OperationError::NotARepository(working_directory.to_path_buf()));
+        return Err(OperationError::NotARepository(
+            working_directory.to_path_buf(),
+        ));
     }
     let root = first_line(&output.stdout)
         .ok_or_else(|| OperationError::Process("Git did not report a repository root.".into()))?;
@@ -401,11 +422,7 @@ fn remote_url(
     remote: &str,
     environment: &HashMap<String, String>,
 ) -> Result<Option<String>, OperationError> {
-    let output = run_git(
-        repository_root,
-        &["remote", "get-url", remote],
-        environment,
-    )?;
+    let output = run_git(repository_root, &["remote", "get-url", remote], environment)?;
     if !output.status.success() {
         return Ok(None);
     }
@@ -488,11 +505,9 @@ fn wait_for_child_with_timeout(
             })?
             .is_some()
         {
-            return child
-                .wait_with_output()
-                .map_err(|error| {
-                    OperationError::Process(format!("Could not read {program}: {error}"))
-                });
+            return child.wait_with_output().map_err(|error| {
+                OperationError::Process(format!("Could not read {program}: {error}"))
+            });
         }
         if started.elapsed() >= timeout {
             let _ = child.kill();
@@ -537,9 +552,7 @@ fn extract_remote_url(bytes: &[u8]) -> Option<String> {
         .lines()
         .map(str::trim)
         .find(|line| {
-            line.starts_with("https://")
-                || line.starts_with("http://")
-                || line.starts_with("git@")
+            line.starts_with("https://") || line.starts_with("http://") || line.starts_with("git@")
         })
         .map(str::to_string)
 }
@@ -560,10 +573,7 @@ impl TemporaryDirectory {
             .unwrap_or_default()
             .as_nanos();
         for attempt in 0..100_u32 {
-            let path = base.join(format!(
-                "{prefix}-{}-{stamp}-{attempt}",
-                std::process::id()
-            ));
+            let path = base.join(format!("{prefix}-{}-{stamp}-{attempt}", std::process::id()));
             match fs::create_dir(&path) {
                 Ok(()) => return Ok(Self { path }),
                 Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
@@ -728,7 +738,9 @@ mod tests {
     #[test]
     fn confirmation_reply_channel_round_trips() {
         let (sender, receiver) = mpsc::sync_channel(1);
-        sender.send(true).expect("confirmation response should send");
+        sender
+            .send(true)
+            .expect("confirmation response should send");
         assert!(receiver
             .recv_timeout(Duration::from_millis(50))
             .expect("confirmation response should arrive"));
@@ -741,12 +753,11 @@ mod tests {
             .args(["/C", "ping 127.0.0.1 -n 5 >NUL"])
             .spawn()
             .expect("Windows command processor should be available");
-        let result = wait_for_child_with_timeout(
-            &mut child,
-            "test-child",
-            Duration::from_millis(20),
-        );
-        let error = result.expect_err("blocked child should time out").to_string();
+        let result =
+            wait_for_child_with_timeout(&mut child, "test-child", Duration::from_millis(20));
+        let error = result
+            .expect_err("blocked child should time out")
+            .to_string();
         assert!(error.contains("timed out"));
     }
 
@@ -767,7 +778,12 @@ mod tests {
         ensure_success("adding origin failed", output).expect("origin should be added");
         let output = run_git(
             root,
-            &["remote", "add", "codex-test", "https://new.example/repo.git"],
+            &[
+                "remote",
+                "add",
+                "codex-test",
+                "https://new.example/repo.git",
+            ],
             &environment,
         )
         .expect("temporary remote should be added");
@@ -775,7 +791,12 @@ mod tests {
             .expect("temporary remote should be added");
         let output = run_git(
             root,
-            &["remote", "set-url", "origin", "https://new.example/repo.git"],
+            &[
+                "remote",
+                "set-url",
+                "origin",
+                "https://new.example/repo.git",
+            ],
             &environment,
         )
         .expect("origin should be changed for the simulated operation");
