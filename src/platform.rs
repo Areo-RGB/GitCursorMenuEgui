@@ -304,6 +304,7 @@ fn helper_main(
     let hmodule = unsafe { GetModuleHandleW(None) }
         .map_err(|error| format!("Could not obtain the module handle: {error}"))?;
     let hinstance = HINSTANCE(hmodule.0);
+    #[allow(clippy::manual_dangling_ptr)]
     let icon = unsafe {
         LoadIconW(Some(hinstance), PCWSTR(1 as *const u16))
             .or_else(|_| LoadIconW(None, IDI_APPLICATION))
@@ -401,7 +402,7 @@ fn helper_main(
             break;
         }
         unsafe {
-            TranslateMessage(&message);
+            let _ = TranslateMessage(&message);
             DispatchMessageW(&message);
         }
     }
@@ -611,15 +612,17 @@ fn tray_data(
     icon: windows::Win32::UI::WindowsAndMessaging::HICON,
 ) -> windows::Win32::UI::Shell::NOTIFYICONDATAW {
     use std::mem::size_of;
-    let mut data = windows::Win32::UI::Shell::NOTIFYICONDATAW::default();
-    data.cbSize = size_of::<windows::Win32::UI::Shell::NOTIFYICONDATAW>() as u32;
-    data.hWnd = hwnd;
-    data.uID = TRAY_ID;
-    data.uFlags = windows::Win32::UI::Shell::NIF_MESSAGE
-        | windows::Win32::UI::Shell::NIF_ICON
-        | windows::Win32::UI::Shell::NIF_TIP;
-    data.uCallbackMessage = WM_APP_TRAY;
-    data.hIcon = icon;
+    let mut data = windows::Win32::UI::Shell::NOTIFYICONDATAW {
+        cbSize: size_of::<windows::Win32::UI::Shell::NOTIFYICONDATAW>() as u32,
+        hWnd: hwnd,
+        uID: TRAY_ID,
+        uFlags: windows::Win32::UI::Shell::NIF_MESSAGE
+            | windows::Win32::UI::Shell::NIF_ICON
+            | windows::Win32::UI::Shell::NIF_TIP,
+        uCallbackMessage: WM_APP_TRAY,
+        hIcon: icon,
+        ..Default::default()
+    };
     let tip: Vec<u16> = "Git Cursor Menu • Alt+9"
         .encode_utf16()
         .chain(Some(0))

@@ -481,7 +481,7 @@ fn run_command(
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x0800_0000);
     }
-    let mut child = command
+    let child = command
         .spawn()
         .map_err(|error| OperationError::Process(format!("Could not start {program}: {error}")))?;
     wait_for_child(child, program)
@@ -749,7 +749,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn timeout_kills_a_blocked_child() {
-        let mut child = Command::new("cmd")
+        let child = Command::new("cmd")
             .args(["/C", "ping 127.0.0.1 -n 5 >NUL"])
             .spawn()
             .expect("Windows command processor should be available");

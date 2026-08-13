@@ -5,7 +5,7 @@ use crate::model::{
 use crate::operations::validate_repository_name;
 use crate::platform::PlatformRuntime;
 use eframe::egui;
-use std::sync::mpsc::{Receiver, Sender, SyncSender, TryRecvError};
+use std::sync::mpsc::{Receiver, Sender, SyncSender};
 use std::thread::JoinHandle;
 
 const WINDOW_SIZE: (i32, i32) = (560, 460);
@@ -208,64 +208,58 @@ impl AppState {
     }
 
     fn drain_platform_events(&mut self, ctx: &egui::Context) {
-        loop {
-            match self.runtime.events.try_recv() {
-                Ok(event) => match event {
-                    PlatformEvent::TogglePalette {
-                        cursor,
-                        work_area,
-                        selection,
-                    } => {
-                        if toggle_palette_visibility(self.palette_visible) {
-                            self.open_palette(ctx, cursor, work_area, selection);
-                        } else {
-                            self.hide_palette(ctx);
-                        }
-                    }
-                    PlatformEvent::ShowPalette {
-                        cursor,
-                        work_area,
-                        selection,
-                    } => {
+        while let Ok(event) = self.runtime.events.try_recv() {
+            match event {
+                PlatformEvent::TogglePalette {
+                    cursor,
+                    work_area,
+                    selection,
+                } => {
+                    if toggle_palette_visibility(self.palette_visible) {
                         self.open_palette(ctx, cursor, work_area, selection);
+                    } else {
+                        self.hide_palette(ctx);
                     }
-                    PlatformEvent::About { cursor, work_area } => {
-                        self.open_palette(ctx, cursor, work_area, None);
-                        self.about_visible = true;
-                    }
-                    PlatformEvent::ExitRequested => self.request_exit(ctx),
-                    PlatformEvent::TaskbarCreated => {}
-                    PlatformEvent::HotkeyUnavailable(message) => {
-                        self.set_status(message, true);
-                    }
-                },
-                Err(TryRecvError::Empty) | Err(TryRecvError::Disconnected) => break,
+                }
+                PlatformEvent::ShowPalette {
+                    cursor,
+                    work_area,
+                    selection,
+                } => {
+                    self.open_palette(ctx, cursor, work_area, selection);
+                }
+                PlatformEvent::About { cursor, work_area } => {
+                    self.open_palette(ctx, cursor, work_area, None);
+                    self.about_visible = true;
+                }
+                PlatformEvent::ExitRequested => self.request_exit(ctx),
+                PlatformEvent::TaskbarCreated => {}
+                PlatformEvent::HotkeyUnavailable(message) => {
+                    self.set_status(message, true);
+                }
             }
         }
     }
 
     fn drain_operation_events(&mut self) {
-        loop {
-            match self.operation_rx.try_recv() {
-                Ok(event) => match event {
-                    OperationEvent::Started(message) => self.set_status(message, false),
-                    OperationEvent::NeedsOriginConfirmation { origin, reply } => {
-                        self.confirmation = Some(OriginConfirmation { origin, reply });
-                        self.set_status(
-                            "This project already has an origin. Replace it after the push?",
-                            false,
-                        );
-                    }
-                    OperationEvent::Succeeded(message) => {
-                        self.confirmation = None;
-                        self.set_status(message, false);
-                    }
-                    OperationEvent::Failed(message) => {
-                        self.confirmation = None;
-                        self.set_status(message, true);
-                    }
-                },
-                Err(TryRecvError::Empty) | Err(TryRecvError::Disconnected) => break,
+        while let Ok(event) = self.operation_rx.try_recv() {
+            match event {
+                OperationEvent::Started(message) => self.set_status(message, false),
+                OperationEvent::NeedsOriginConfirmation { origin, reply } => {
+                    self.confirmation = Some(OriginConfirmation { origin, reply });
+                    self.set_status(
+                        "This project already has an origin. Replace it after the push?",
+                        false,
+                    );
+                }
+                OperationEvent::Succeeded(message) => {
+                    self.confirmation = None;
+                    self.set_status(message, false);
+                }
+                OperationEvent::Failed(message) => {
+                    self.confirmation = None;
+                    self.set_status(message, true);
+                }
             }
         }
     }
