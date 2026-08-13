@@ -753,8 +753,7 @@ mod tests {
             .args(["/C", "ping 127.0.0.1 -n 5 >NUL"])
             .spawn()
             .expect("Windows command processor should be available");
-        let result =
-            wait_for_child_with_timeout(child, "test-child", Duration::from_millis(20));
+        let result = wait_for_child_with_timeout(child, "test-child", Duration::from_millis(20));
         let error = result
             .expect_err("blocked child should time out")
             .to_string();
