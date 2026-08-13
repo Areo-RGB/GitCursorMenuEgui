@@ -427,7 +427,7 @@ impl eframe::App for AppState {
         }
         egui::CentralPanel::default()
             .frame(egui::Frame::default().inner_margin(18.0))
-            .show_inside(ui, |ui| {
+            .show(ui, |ui| {
                 let context = ui.ctx().clone();
                 self.draw_header(ui, &context);
                 let response = ui.add(

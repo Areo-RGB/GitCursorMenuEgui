@@ -356,9 +356,7 @@ fn helper_main(
             Some(state_ptr.cast::<c_void>() as *const c_void),
         )
         .map_err(|error| {
-            unsafe {
-                let _ = UnregisterClassW(CLASS_NAME, Some(hinstance));
-            }
+            let _ = UnregisterClassW(CLASS_NAME, Some(hinstance));
             drop(Box::from_raw(state_ptr));
             format!("Could not create the Windows helper window: {error}")
         })?
@@ -704,7 +702,7 @@ fn selection_for_foreground() -> Option<SelectionContext> {
                 let Ok(browser_handle) = browser.HWND() else {
                     continue;
                 };
-                let browser_hwnd = HWND(browser_handle as *mut c_void);
+                let browser_hwnd = HWND(browser_handle.0 as *mut c_void);
                 if GetAncestor(browser_hwnd, GA_ROOT) != foreground {
                     continue;
                 }

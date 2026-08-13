@@ -238,7 +238,7 @@ pub fn zip_folder(selection: &SelectionContext) -> Result<PathBuf, OperationErro
     let archive_args = archive_command(
         &repository_root,
         &output_path,
-        tree_id,
+        &tree_id,
         &pathspec,
         relative_path,
     );
@@ -484,15 +484,15 @@ fn run_command(
     let mut child = command
         .spawn()
         .map_err(|error| OperationError::Process(format!("Could not start {program}: {error}")))?;
-    wait_for_child(&mut child, program)
+    wait_for_child(child, program)
 }
 
-fn wait_for_child(child: &mut Child, program: &str) -> Result<Output, OperationError> {
+fn wait_for_child(child: Child, program: &str) -> Result<Output, OperationError> {
     wait_for_child_with_timeout(child, program, COMMAND_TIMEOUT)
 }
 
 fn wait_for_child_with_timeout(
-    child: &mut Child,
+    mut child: Child,
     program: &str,
     timeout: Duration,
 ) -> Result<Output, OperationError> {
@@ -754,7 +754,7 @@ mod tests {
             .spawn()
             .expect("Windows command processor should be available");
         let result =
-            wait_for_child_with_timeout(&mut child, "test-child", Duration::from_millis(20));
+            wait_for_child_with_timeout(child, "test-child", Duration::from_millis(20));
         let error = result
             .expect_err("blocked child should time out")
             .to_string();
